@@ -1,0 +1,69 @@
+name: GitRAM v2 source-pinned integration
+on:
+  pull_request:
+    paths:
+      - 'v2/**'
+      - 'docs/GITRAM-V2-FABRIC.md'
+      - '.github/workflows/gitram-v2-fabric.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  source-bridge:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: gitram
+      - uses: actions/checkout@v4
+        with:
+          repository: JesseBrown1980/qoled-internet-HEB-C-revisted-HTTP---free-0-hbi-hbp-sha-sh-hash
+          ref: 06bcd697a011ebd2a4696220803a1a261f643d22
+          path: hebc
+      - uses: actions/checkout@v4
+        with:
+          repository: JesseBrown1980/Hilbra
+          ref: a26045022ba084951a7cb047a58b80ec84c446eb
+          path: hilbra
+      - uses: actions/checkout@v4
+        with:
+          repository: JesseBrown1980/asolaria-hbi-hbp
+          ref: b034fde202196553eff8187e0f3465a88f03fdc6
+          path: wire
+      - name: Verify exact source commits and native toolchain
+        run: |
+          set -euo pipefail
+          test "$(git -C hebc rev-parse HEAD)" = 06bcd697a011ebd2a4696220803a1a261f643d22
+          test "$(git -C hilbra rev-parse HEAD)" = a26045022ba084951a7cb047a58b80ec84c446eb
+          test "$(git -C wire rev-parse HEAD)" = b034fde202196553eff8187e0f3465a88f03fdc6
+          rustup toolchain install 1.81.0 --profile minimal --component clippy
+          rustc +1.81.0 --version
+      - name: Native GitRAM policy and partition acceptance
+        run: |
+          set -euo pipefail
+          cargo +1.81.0 clippy --offline --manifest-path gitram/v2/Cargo.toml --all-targets -- -D warnings
+          cargo +1.81.0 test --offline --manifest-path gitram/v2/Cargo.toml --all-targets
+          cargo +1.81.0 build --offline --release --manifest-path gitram/v2/Cargo.toml
+      - name: Compile original HEB-C and HBI/HBP libraries
+        run: |
+          set -euo pipefail
+          cargo +1.81.0 build --offline --locked --release --lib --manifest-path hebc/Cargo.toml
+          cargo +1.81.0 build --offline --release --lib --manifest-path wire/Cargo.toml
+      - name: Source-pinned combined native test
+        run: |
+          set -euo pipefail
+          export HILBRA_ORACLE_PATH="$PWD/hilbra/policy-oracle/pii-fragments.txt"
+          rustc +1.81.0 --edition 2021 --test -O -D warnings gitram/v2/integration/source_bridge.rs \
+            --extern gitram_fabric=gitram/v2/target/release/libgitram_fabric.rlib \
+            --extern hebc=hebc/target/release/libhebc.rlib \
+            --extern asolaria_hbi_hbp=wire/target/release/libasolaria_hbi_hbp.rlib \
+            -L dependency=gitram/v2/target/release/deps -L dependency=hebc/target/release/deps \
+            -L dependency=wire/target/release/deps -o /tmp/gitram-source-bridge
+          /tmp/gitram-source-bridge --nocapture | tee gitram-source-bridge.hbp
+          grep -q 'GITRAM_FABRIC|channels=373248|ticks=1|reversal=PASS' gitram-source-bridge.hbp
+      - uses: actions/upload-artifact@v4
+        with:
+          name: gitram-v2-source-bridge
+          path: gitram-source-bridge.hbp
+          if-no-files-found: error
