@@ -1,0 +1,25 @@
+name: GitRAM 20-slot admission policy
+on:
+  pull_request:
+    paths:
+      - 'scheduler/slot_budget.rs'
+      - 'scripts/reconcile-queue.sh'
+      - 'receipts/queue-candidates-20261214.tsv'
+      - '.github/workflows/gitram-slot-budget.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  policy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check Rust integer budget and read-only shell syntax
+        run: |
+          set -euo pipefail
+          rustup toolchain install 1.81.0 --profile minimal --component clippy
+          rustc +1.81.0 --edition 2021 --test scheduler/slot_budget.rs -o /tmp/slot-budget-test
+          /tmp/slot-budget-test
+          rustup run 1.81.0 clippy-driver --edition 2021 --test -D warnings -D clippy::all scheduler/slot_budget.rs -o /tmp/slot-budget-clippy
+          bash -n scripts/reconcile-queue.sh
+          test "$(grep -vc '^#' receipts/queue-candidates-20261214.tsv)" -eq 24
