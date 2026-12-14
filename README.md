@@ -1,5 +1,11 @@
 # GitRAM
 
+## GitRAM 2 — HEB-C + Hilbra + HTTP-0
+
+[Adaptive fabric architecture and source pins](docs/GITRAM-V2-FABRIC.md) · [Native planning crate](v2/Cargo.toml) · [Source-pinned integration test](v2/integration/source_bridge.rs).
+
+Prototype: fixed/elastic allocation, ordered and cost-balanced partitioning, full-digest work identities, exact coverage, hierarchical fan-in planning, and a native integration gate using the original HEB-C, Hilbra policy and HBI/HBP sources. Hosted acceptance is required; this is not yet a production scheduler or remote federation. The original GitRAM v1 remains supported.
+
 ## Toolchain rule (operator, global — no exceptions)
 
 **Rust 1.81 with clippy. Integer arithmetic and ternary (trits) only — never float.**
